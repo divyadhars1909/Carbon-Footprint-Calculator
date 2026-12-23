@@ -45,6 +45,9 @@ function computeInsights(
     { name: "Waste", value: waste },
   ];
   const highest = categories.reduce((a, b) => (b.value > a.value ? b : a));
+  if (highest.value <= 0) {
+    return "No emissions recorded yet. Enter your daily travel, electricity, diet, or waste figures to generate personalized insights.";
+  }
   return `${highest.name} contributes the highest emissions due to high usage. Focus here for maximum impact.`;
 }
 
@@ -120,19 +123,29 @@ export async function registerRoutes(
 
       const wasteEmission = input.wasteGeneration * FACTORS.waste * 52;
 
-      const totalCO2 = transportEmission + electricityEmission + foodEmission + wasteEmission;
+      const roundedTransport = Math.round(transportEmission);
+      const roundedElectricity = Math.round(electricityEmission);
+      const roundedFood = Math.round(foodEmission);
+      const roundedWaste = Math.round(wasteEmission);
+      const roundedTotalCO2 =
+        roundedTransport + roundedElectricity + roundedFood + roundedWaste;
 
       const aiMultiplier = 0.9 + 0.05 + Math.random() * 0.1;
-      const aiCO2 = Math.round(totalCO2 * aiMultiplier);
+      const aiCO2 = Math.round(roundedTotalCO2 * aiMultiplier);
 
-      const carbonScore = computeCarbonScore(totalCO2);
-      const insights = computeInsights(transportEmission, electricityEmission, foodEmission, wasteEmission);
+      const carbonScore = computeCarbonScore(roundedTotalCO2);
+      const insights = computeInsights(
+        roundedTransport,
+        roundedElectricity,
+        roundedFood,
+        roundedWaste
+      );
       const { recommendations, potentialReduction } = computeRecommendations(
-        transportEmission,
-        electricityEmission,
-        foodEmission,
-        wasteEmission,
-        totalCO2
+        roundedTransport,
+        roundedElectricity,
+        roundedFood,
+        roundedWaste,
+        roundedTotalCO2
       );
 
       const result = storage.createEmission({
@@ -141,11 +154,11 @@ export async function registerRoutes(
         electricityConsumption: input.electricityConsumption,
         dietType: input.dietType,
         wasteGeneration: input.wasteGeneration,
-        transportEmission: Math.round(transportEmission),
-        electricityEmission: Math.round(electricityEmission),
-        foodEmission: Math.round(foodEmission),
-        wasteEmission: Math.round(wasteEmission),
-        totalCO2: Math.round(totalCO2),
+        transportEmission: roundedTransport,
+        electricityEmission: roundedElectricity,
+        foodEmission: roundedFood,
+        wasteEmission: roundedWaste,
+        totalCO2: roundedTotalCO2,
         aiCO2,
         carbonScore,
         insights,
